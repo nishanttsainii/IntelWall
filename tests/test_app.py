@@ -12,11 +12,39 @@ from intelwall.auth import UserStore
 
 
 class ApplicationCommandTests(unittest.TestCase):
+    def test_welcome_status_shows_active_rule_and_alert_counts(self):
+        with (
+            patch(
+                "intelwall.app.load_applied_rules",
+                return_value=[{"handle": "1"}, {"handle": "2"}, {"handle": "3"}],
+            ),
+            patch(
+                "intelwall.app.load_recent_alerts",
+                return_value=(
+                    [
+                        {"occurrences": 2},
+                        {"occurrences": 5},
+                    ],
+                    None,
+                ),
+            ),
+            patch("intelwall.app.display_panel") as display_panel,
+        ):
+            app.display_welcome_status()
+
+        content = display_panel.call_args.args[1]
+        self.assertIn("Active nftables rules", content)
+        self.assertIn("]3[/bold", content)
+        self.assertIn("Recent Suricata alerts", content)
+        self.assertIn("]7[/bold", content)
+
     def test_first_launch_creates_password_protected_admin(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             store = UserStore(Path(temp_dir) / "intelwall.sqlite3")
             with (
                 patch("intelwall.app.UserStore", return_value=store),
+                patch("intelwall.app.display_welcome_status"),
+                patch("intelwall.app.select_option", return_value="admin"),
                 patch("intelwall.app.get_text", return_value="root"),
                 patch("intelwall.app._confirmed_password", return_value="Strong-password-123!"),
                 patch(
@@ -45,6 +73,8 @@ class ApplicationCommandTests(unittest.TestCase):
             store.create_user("root", "Normal-user-pass-123!", role="user")
             with (
                 patch("intelwall.app.UserStore", return_value=store),
+                patch("intelwall.app.display_welcome_status"),
+                patch("intelwall.app.select_option", return_value="user"),
                 patch("intelwall.app.get_text", return_value="root"),
                 patch("intelwall.app.get_password", return_value="Normal-user-pass-123!"),
                 patch(

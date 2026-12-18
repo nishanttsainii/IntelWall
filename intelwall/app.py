@@ -27,6 +27,7 @@ from .add_rule import Add
 from .modify_rule import Modify
 from .delete_rule import Delete
 from .review_rules import ReviewAndAnalyse
+from .intelboard import load_applied_rules, load_recent_alerts
 
 NFTABLES_TABLES = ["filter", "nat", "mangle", "raw", "security"]
 
@@ -191,6 +192,34 @@ def _load_user_ai(account: Account, store: UserStore):
     return User(account, store, settings, api_key)
 
 
+def display_welcome_status():
+    """Show a concise live overview before requesting account credentials."""
+    try:
+        rules = load_applied_rules()
+        rule_count = str(len(rules))
+        rule_status = "green"
+    except (OSError, RuntimeError) as error:
+        rule_count = "Unavailable"
+        rule_status = "yellow"
+
+    try:
+        alerts, alert_warning = load_recent_alerts()
+        alert_count = str(sum(alert["occurrences"] for alert in alerts))
+        alert_status = "yellow" if alert_count != "0" else "green"
+    except (OSError, RuntimeError) as error:
+        alert_count = "Unavailable"
+        alert_status = "yellow"
+
+    display_panel(
+        "WELCOME TO INTELWALL",
+        "[bold bright_cyan]Active nftables rules:[/bold bright_cyan] "
+        f"[bold {rule_status}]{rule_count}[/bold {rule_status}]\n"
+        "[bold bright_cyan]Recent Suricata alerts:[/bold bright_cyan] "
+        f"[bold {alert_status}]{alert_count}[/bold {alert_status}]",
+        "bright_blue",
+    )
+
+
 def _confirmed_password():
     while True:
         password = get_password("Password", hint="Use at least 12 characters.")
@@ -210,7 +239,18 @@ def _confirmed_password():
 def authenticate_user() -> User | None:
     """Set up the first administrator or authenticate a stored account."""
     store = UserStore()
+    display_welcome_status()
     if not store.has_users():
+        access = select_option(
+            "Choose Access",
+            "Welcome! Select the access type you need.",
+            [
+                ("admin", "Administrator — create accounts and approve firewall rules"),
+                ("back", "Exit IntelWall"),
+            ],
+        )
+        if access in {None, "back"}:
+            return None
         display_panel(
             "Initialize IntelWall",
             "Create the initial administrator credentials. This account can manage users, "
@@ -240,12 +280,23 @@ def authenticate_user() -> User | None:
             )
             return User(account, store, settings, api_key)
 
-    display_panel(
-        "Authentication Required",
-        "Sign in with an IntelWall account to access the operations console.",
-        "bright_blue",
-    )
     while True:
+        access = select_option(
+            "Choose Access",
+            "Welcome back. Select the access type for this session.",
+            [
+                ("user", "Standard user — analyze and review saved policies"),
+                ("admin", "Administrator — manage accounts and approve firewall rules"),
+                ("back", "Exit IntelWall"),
+            ],
+        )
+        if access in {None, "back"}:
+            return None
+        display_panel(
+            "Authentication Required",
+            f"Sign in with an IntelWall {'administrator' if access == 'admin' else 'standard user'} account.",
+            "bright_blue",
+        )
         username = get_text(
             "Account",
             hint="Enter your IntelWall account name, or type exit to close the console.",
@@ -256,6 +307,15 @@ def authenticate_user() -> User | None:
         account = store.authenticate(username, password)
         if account is None:
             display_panel("Authentication Failed", "The supplied credentials were not accepted.", "red")
+            continue
+        if account.role != access:
+            display_panel(
+                "Access Type Mismatch",
+                f"The account '{account.username}' is registered as "
+                f"{'an administrator' if account.role == 'admin' else 'a standard user'}, "
+                "not as the selected access type. Choose the matching access type.",
+                "yellow",
+            )
             continue
         role_name = "Administrator" if account.role == "admin" else "Standard user"
         if not store.has_ai_settings(account.username):

@@ -19,6 +19,8 @@ If `python3 -m venv` reports that `ensurepip` is unavailable on Debian/Kali, ins
 
 On first launch, create the initial administrator account and select an AI provider/model. On later launches, authenticate with that account or one created by an administrator. The main prompt accepts `help`, `use <workspace>`, and `exit`:
 
+At startup, IntelWall first shows a welcome status with the number of active nftables rules and recent Suricata alerts, then asks you to choose administrator or standard-user access. The selected access type must match the role stored for the authenticated account.
+
 ```text
 intelwall > help
 intelwall > use wallmin
