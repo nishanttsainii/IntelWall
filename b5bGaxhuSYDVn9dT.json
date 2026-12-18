@@ -1,0 +1,17 @@
+{
+    "username": "Nishant Saini",
+    "chains": {
+        "input": {
+            "table": "filter",
+            "hook": "input",
+            "priority": "0",
+            "policy": "accept",
+            "rules": [
+                {
+                    "type": "basic",
+                    "action": "help"
+                }
+            ]
+        }
+    }
+}

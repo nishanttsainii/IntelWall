@@ -1,1 +1,4 @@
 craps/interfaceofCli.txt
+__pycache__/
+*.py[cod]
+.venv/
